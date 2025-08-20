@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Lake Salem (Derby VT) — Bathymetric Contours</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+  <style>
+    html, body, #map { height: 100%; margin: 0; padding: 0; font-family: Arial, sans-serif; }
+    .legend {
+      position: absolute;
+      bottom: 30px;
+      right: 10px;
+      background: rgba(255,255,255,0.95);
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 14px;
+      line-height: 1.3;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.3);
+    }
+    .legend .title {
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    .legend .swatch {
+      display:inline-block;
+      width:18px;
+      height:12px;
+      margin-right:6px;
+      vertical-align:middle;
+      border:1px solid #999;
+    }
+  </style>
+</head>
+<body>
+<div id="map"></div>
+<div class="legend" id="legend">
+  <div class="title">Depth (ft)</div>
+  <div><span class="swatch" style="background:#cde6f7"></span>0–10</div>
+  <div><span class="swatch" style="background:#82b7db"></span>10–20</div>
+  <div><span class="swatch" style="background:#3a7ecb"></span>20–30</div>
+  <div><span class="swatch" style="background:#235da4"></span>30–50</div>
+  <div><span class="swatch" style="background:#123865"></span>50+</div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ================================
+   1. Insert GeoJSON data below
+   ================================ */
+const contourData = /* <-- Paste your contours GeoJSON here */;
+const pointsData = /* <-- Paste your sample points GeoJSON here */;
+
+/* ================================
+   2. Depth color scale
+   ================================ */
+function depthColor(d) {
+  return d > 50 ? '#123865' :
+         d > 30 ? '#235da4' :
+         d > 20 ? '#3a7ecb' :
+         d > 10 ? '#82b7db' :
+                  '#cde6f7';
+}
+
+/* ================================
+   3. Create the map
+   ================================ */
+const map = L.map('map');
+
+// Base maps
+const osm = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  attribution: '© OpenStreetMap',
+  maxZoom: 19
+}).addTo(map);
+
+const esri = L.tileLayer(
+  'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {
+    attribution: 'Esri World Imagery',
+    maxZoom: 19
+});
+
+// Style contours by depth
+function styleContour(f) {
+  const a = f.properties.min_ft || 0;
+  const b = f.properties.max_ft || 0;
+  const mid = (a+b)/2;
+  return {
+    color: '#1f2a44',
+    weight: 0.4,
+    fillOpacity: 0.55,
+    fillColor: depthColor(mid)
+  };
+}
+
+// Contour layer
+const contourLayer = L.geoJSON(contourData, { style: styleContour }).addTo(map);
+
+// Depth points (toggleable)
+const pointsLayer = L.geoJSON(pointsData, {
+  pointToLayer: (f,latlng)=>L.circleMarker(latlng, {
+    radius: 3.2,
+    fillColor: depthColor(f.properties.depth_ft||0),
+    color: '#111',
+    weight: 0.2,
+    fillOpacity: 0.85
+  }),
+  onEachFeature: (f,layer)=>layer.bindPopup(`Depth: ${(f.properties.depth_ft||0).toFixed(1)} ft`)
+});
+
+// Fit map to contours
+map.fitBounds(contourLayer.getBounds());
+
+// Layer control
+L.control.layers({
+  'OpenStreetMap': osm,
+  'Esri World Imagery': esri
+}, {
+  'Depth Contours (5 ft)': contourLayer,
+  'Depth Points (sample)': pointsLayer
+}).addTo(map);
+
+/* ================================
+   4. User location support
+   ================================ */
+map.locate({ setView: false, maxZoom: 15 });
+
+function onLocationFound(e) {
+  const radius = e.accuracy / 2;
+  L.marker(e.latlng).addTo(map)
+    .bindPopup(`You are within ${Math.round(radius)} m`).openPopup();
+  L.circle(e.latlng, radius).addTo(map);
+}
+function onLocationError(e) {
+  console.log(e.message);
+}
+map.on('locationfound', onLocationFound);
+map.on('locationerror', onLocationError);
+</script>
+</body>
+</html>
